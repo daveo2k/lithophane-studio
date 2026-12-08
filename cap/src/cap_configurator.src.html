@@ -101,6 +101,21 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 0; }
 .chip select { border: 0; background: transparent; color: var(--fg); font: 12px var(--font-body); }
 .readout { position: absolute; left: 10px; bottom: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 6px 14px; font: 12px var(--font-data); color: var(--muted); pointer-events: none; }
 .readout b { color: var(--fg); font-weight: 500; }
+/* Snap-fit section: an enlarged, to-scale slice through the skirt and the bauble's ledge, each setting labelled */
+.section { position: absolute; right: 10px; top: 52px; width: min(380px, calc(100% - 20px)); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 8px 4px; pointer-events: auto; }
+.rail .section { position: static; width: auto; margin: 4px 0 10px; background: transparent; }
+.section h3 { margin: 0 0 2px; font: 600 11px var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.section svg { display: block; width: 100%; height: auto; }
+.section .cap { fill: var(--accent); fill-opacity: .55; stroke: var(--accent); stroke-width: 1; }
+.section .bauble { fill: var(--muted); fill-opacity: .28; stroke: var(--muted); stroke-width: 1; }
+.section .dim { stroke: var(--fg); stroke-width: 1; fill: none; }
+.section .lead { stroke: var(--fg); stroke-width: .75; opacity: .5; fill: none; }
+.section text { font: 11px var(--font-body); fill: var(--fg); }
+.section text.small { font-size: 9px; fill: var(--muted); }
+.section a { cursor: pointer; }
+.section a:hover text { fill: var(--accent); text-decoration: underline; }
+.row.flash input { outline: 2px solid var(--accent); outline-offset: 1px; }
+[hidden] { display: none !important; }
 .loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -183,10 +198,10 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 0; }
         <hr>
         <fieldset>
           <legend>Snap fit</legend>
-          <p class="hint">If the cap is too tight, lower the catch depth. If it's loose, raise it. If the lip won't click under the bauble's ledge, give it more room above the ledge.</p>
+          <p class="hint">If the cap is too tight, lower the catch depth. If it's loose, raise it. If the lip won't click under the bauble's ledge, raise the gap under the ledge.</p>
           <div class="row"><label for="clr">Side clearance</label><div class="field"><input id="clr" type="number" step="0.05" min="0" value="0.35"><span>mm</span></div></div>
           <div class="row"><label for="catch">Catch depth</label><div class="field"><input id="catch" type="number" step="0.1" min="0.2" value="0.5"><span>mm</span></div></div>
-          <div class="row"><label for="ledgeGap">Room above the ledge</label><div class="field"><input id="ledgeGap" type="number" step="0.1" min="0" value="0.2"><span>mm</span></div></div>
+          <div class="row"><label for="ledgeGap">Gap under the ledge</label><div class="field"><input id="ledgeGap" type="number" step="0.1" min="0" value="0.2"><span>mm</span></div></div>
           <div class="row"><label for="skirt">Skirt wall</label><div class="field"><input id="skirt" type="number" step="0.1" min="1" value="2"><span>mm</span></div></div>
           <div class="row"><label for="slots">Flex slots</label><div class="field"><input id="slots" type="number" step="1" min="0" max="12" value="6"></div></div>
         </fieldset>
@@ -214,10 +229,12 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 0; }
       <div class="toolbar">
         <label class="chip"><input type="checkbox" id="showCtx" checked> Show bauble and lights</label>
         <label class="chip"><input type="checkbox" id="cutaway" checked> Cut-away</label>
+        <label class="chip"><input type="checkbox" id="labels" checked> Snap-fit labels</label>
         <label class="chip">Cap finish <select id="finish" aria-label="Preview finish"><option value="gold">Gold</option><option value="silver">Silver</option><option value="white">White</option><option value="red">Red</option></select></label>
         <button type="button" class="chip" id="resetView">Reset view</button>
       </div>
       <div class="readout" id="readout"></div>
+      <div class="section" id="section"><h3>Snap fit, cut through (enlarged)</h3><svg id="sectionSvg" aria-label="Cross-section of the cap skirt on the bauble ledge, with each snap-fit setting labelled"></svg></div>
     </section>
   </div>
 </div>
@@ -718,6 +735,70 @@ function applyCut() {
   for (const m of ALL_MATS) { m.clippingPlanes = planes; m.needsUpdate = true; }
 }
 
+// ---------- snap-fit section ----------
+// A to-scale slice through the skirt (right-hand side of the cut) and the bauble's ledge, drawn from the same numbers
+// as the model. Each label names the setting that changes that dimension; clicking it jumps to the setting.
+function goToSetting(id) {
+  const el = $(id); if (!el) return;
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true });
+  const row = el.closest('.row'); if (row) { row.classList.add('flash'); setTimeout(() => row.classList.remove('flash'), 1400); }
+}
+function drawSection(p, g) {
+  const svg = $('sectionSvg'), NS = 'http://www.w3.org/2000/svg';
+  const zl = g.zEnd - g.ledgeH;
+  const r0 = g.RcIn - 1.2, r1 = g.Ro + 1.2, z0 = Math.min(-0.8, zl - 4), z1 = g.zSeat + 2.2;
+  const DW = 210, VW = 360, PAD = 6;
+  const k = DW / (r1 - r0), DH = (z1 - z0) * k, VH = Math.max(DH, 7 * 22) + 2 * PAD;
+  const oy = (VH - DH) / 2;
+  const X = (r) => PAD + (r - r0) * k, Y = (z) => oy + (z1 - z) * k;
+  svg.setAttribute('viewBox', `0 0 ${VW} ${VH}`);
+  const el = (tag, attrs, parent = svg) => { const e = document.createElementNS(NS, tag); for (const a in attrs) e.setAttribute(a, attrs[a]); parent.append(e); return e; };
+  svg.replaceChildren();
+  const clip = el('clipPath', { id: 'secClip' }); el('rect', { x: PAD, y: oy, width: DW, height: DH }, clip);
+  const poly = (pts, cls) => el('polygon', { points: pts.map(([r, z]) => `${X(r).toFixed(1)},${Y(z).toFixed(1)}`).join(' '), class: cls, 'clip-path': 'url(#secClip)' });
+  poly([[g.RcIn, g.zEnd], [g.Rl, g.zEnd], [g.Rl, zl], [g.Rc, zl], [g.Rc, z0 - 5], [g.RcIn, z0 - 5]], 'bauble');
+  if (g.discT > 0) poly([[r0 - 5, g.zEnd], [g.discR, g.zEnd], [g.discR, g.zSeat], [r0 - 5, g.zSeat]], 'bauble');
+  poly([[g.Rin, 0], [g.Ro, 0], [g.Ro, z1 + 5], [r0 - 5, z1 + 5], [r0 - 5, g.zSeat], [g.Rin, g.zSeat], [g.Rin, g.lipH], [g.Rlip, g.lipH], [g.Rlip, g.cham]], 'cap');
+  el('text', { x: X(g.Ro) - 4, y: Y(z1) + 12, 'text-anchor': 'end', class: 'small' }).textContent = 'cap';
+  el('text', { x: X(g.RcIn) + 3, y: Y(z0) - 4, class: 'small' }).textContent = 'bauble';
+  // dimension marks: a short bar across each gap or wall, with ticks at both ends
+  const hdim = (ra, rb, z) => { const y = Y(z); el('path', { d: `M${X(ra)},${y}H${X(rb)}M${X(ra)},${y - 3}v6M${X(rb)},${y - 3}v6`, class: 'dim' }); return [X((ra + rb) / 2), y]; };
+  const vdim = (za, zb, r) => { const x = X(r); el('path', { d: `M${x},${Y(za)}V${Y(zb)}M${x - 3},${Y(za)}h6M${x - 3},${Y(zb)}h6`, class: 'dim' }); return [x, Y((za + zb) / 2)]; };
+  const marks = [
+    ['Skirt wall', 'skirt', hdim(g.Rin, g.Ro, (g.lipH + g.zSeat) / 2 + 0.8)],
+    ['Side clearance', 'clr', hdim(g.Rl, g.Rin, zl + g.ledgeH * 0.35)],
+    ['Gap under the ledge', 'ledgeGap', vdim(g.lipH, zl, (g.Rlip + g.Rl) / 2)],
+    ['Catch depth', 'catch', hdim(g.Rlip, g.Rl, g.lipH - 0.25)],
+    ['Ledge diameter', 'ledgeD', hdim(g.Rc, g.Rl, zl + g.ledgeH * 0.75)],
+    ['Cylinder thickness', 'cylT', hdim(g.RcIn, g.Rc, zl - 2)],
+  ];
+  if (g.discT > 0) marks.splice(1, 0, ['Disc thickness', 'discT', vdim(g.zEnd, g.zSeat, g.RcIn + 0.5)]);
+  // labels in a column right of the drawing, in the same top-to-bottom order as their marks
+  marks.sort((a, b) => a[2][1] - b[2][1]);
+  const lx = PAD + DW + 16, step = 22, n = marks.length;
+  const ly0 = Math.min(Math.max(PAD + 10, marks.reduce((s, m) => s + m[2][1], 0) / n - (n - 1) * step / 2), VH - PAD - 4 - (n - 1) * step);
+  marks.forEach(([text, id, [mx, my]], i) => {
+    const ly = ly0 + i * step;
+    el('path', { d: `M${mx},${my}L${PAD + DW + 6},${ly}H${lx - 3}`, class: 'lead' });
+    el('circle', { cx: mx, cy: my, r: 2.2, fill: 'var(--fg)' });
+    const a = el('a', { tabindex: '0', role: 'button' });
+    a.addEventListener('click', () => goToSetting(id));
+    a.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goToSetting(id); } });
+    const v = p[id] ?? '';
+    el('text', { x: lx, y: ly + 4 }, a).textContent = text;
+    el('title', {}, a).textContent = `${text}: ${v} mm. Click to change it.`;
+  });
+}
+function showSection() { $('section').hidden = !$('labels').checked; }
+// On phones the 3D view is too small to share, so the section sits in the Snap fit settings instead.
+const narrow = matchMedia('(max-width: 860px)');
+function placeSection() {
+  const sec = $('section');
+  if (narrow.matches) $('clr').closest('fieldset').querySelector('.hint').after(sec);
+  else $('readout').after(sec);
+}
+narrow.addEventListener('change', placeSection); placeSection();
+
 // ---------- update loop ----------
 let timer = null, firstFrame = true, lastMode = null;
 function schedule() { clearTimeout(timer); timer = setTimeout(rebuild, 120); }
@@ -732,6 +813,7 @@ function rebuild() {
     current = { ...res, p };
     showParts(res.parts);
     buildContext(p, g);
+    drawSection(p, g);
     const box = new THREE.Box3().setFromObject(partGroup);
     box.expandByPoint(new THREE.Vector3(0, 0, g.zSph - g.sphR * 0.3));
     frame(box, !firstFrame && lastMode === p.mode); firstFrame = false; lastMode = p.mode;
@@ -773,6 +855,7 @@ $('mode-micro').addEventListener('click', () => setMode('micro'));
 document.querySelectorAll('.rail input, .rail select').forEach((el) => el.addEventListener('input', schedule));
 $('showCtx').addEventListener('change', () => { ctx.visible = $('showCtx').checked; });
 $('cutaway').addEventListener('change', applyCut);
+$('labels').addEventListener('change', showSection);
 $('finish').addEventListener('change', () => { capMat.setValues(FINISH[$('finish').value]); capMat.needsUpdate = true; });
 $('resetView').addEventListener('click', () => frameBox && frame(frameBox, false));
 
