@@ -183,9 +183,10 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 0; }
         <hr>
         <fieldset>
           <legend>Snap fit</legend>
-          <p class="hint">If the cap is too tight, lower the catch depth. If it's loose, raise it.</p>
+          <p class="hint">If the cap is too tight, lower the catch depth. If it's loose, raise it. If the lip won't click under the bauble's ledge, give it more room above the ledge.</p>
           <div class="row"><label for="clr">Side clearance</label><div class="field"><input id="clr" type="number" step="0.05" min="0" value="0.35"><span>mm</span></div></div>
           <div class="row"><label for="catch">Catch depth</label><div class="field"><input id="catch" type="number" step="0.1" min="0.2" value="0.5"><span>mm</span></div></div>
+          <div class="row"><label for="ledgeGap">Room above the ledge</label><div class="field"><input id="ledgeGap" type="number" step="0.1" min="0" value="0.2"><span>mm</span></div></div>
           <div class="row"><label for="skirt">Skirt wall</label><div class="field"><input id="skirt" type="number" step="0.1" min="1" value="2"><span>mm</span></div></div>
           <div class="row"><label for="slots">Flex slots</label><div class="field"><input id="slots" type="number" step="1" min="0" max="12" value="6"></div></div>
         </fieldset>
@@ -241,7 +242,7 @@ let current = null;
 
 // ---------- settings ----------
 const NUM_IDS = ['wireHole','wireSlot','bulbD','spinLen','spinD','spinBore','pitch','grooveDepth','wireClip','discT','microHole','microSlot','litLen','ledSpacing','bareTop','collarClr',
-  'sphereD','cylD','cylT','ledgeD','cylH','clr','catch','skirt','slots','loopT'];
+  'sphereD','cylD','cylT','ledgeD','cylH','clr','catch','ledgeGap','skirt','slots','loopT'];
 function readParams() {
   const p = { mode };
   for (const id of NUM_IDS) { const v = parseFloat($(id).value); p[id] = Number.isFinite(v) ? v : parseFloat($(id).defaultValue); }
@@ -264,7 +265,7 @@ function derive(p) {
   g.cham = g.Rin - g.Rlip;
   g.lipH = Math.max(1.6, g.cham + 0.5);
   g.ledgeH = p.cylT;                      // LithophaneMaker makes the ledge as tall as the cylinder wall
-  g.zEnd = g.lipH + g.ledgeH + 0.2;       // the open end of the bauble collar, when the cap is on
+  g.zEnd = g.lipH + g.ledgeH + p.ledgeGap; // the open end of the bauble collar, when the cap is on (ledgeGap: play above the ledge)
   g.discT = p.mode === 'micro' ? p.discT : 0;
   g.zSeat = g.zEnd + g.discT;             // the cap's seat ring presses here (on the disc, or on the collar end)
   g.Rseat = Math.min(g.Rin, Math.max(g.Rl - 1, g.RcIn + 0.5));
